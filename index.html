@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ScreenBox sign-in relay</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0f14; color: #fff; font-family: system-ui, sans-serif; }
+  main { max-width: 420px; padding: 24px; text-align: center; line-height: 1.5; }
+  a { color: #9cc7ff; }
+</style>
+<main>
+  <h1>ScreenBox</h1>
+  <p id="say">Sending you back to your ScreenBox…</p>
+</main>
+<script>
+// Google only returns a sign-in to a public https page. This page keeps nothing: it reads the address of the
+// ScreenBox that started the sign-in and sends the browser back to it with Google's one-time code.
+// It only ever sends to an address on a home or office network, never to a website on the internet.
+const LOCAL = /^(localhost|[a-z0-9-]+\.local|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/i;
+
+function target(search) {
+  const q = new URLSearchParams(search);
+  let state;
+  try {
+    state = JSON.parse(atob((q.get("state") || "").replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
+  let back;
+  try {
+    back = new URL(state.back);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(back.protocol) || !LOCAL.test(back.hostname) || back.pathname !== "/google/callback" || back.search || back.hash) return null;
+  const out = new URLSearchParams({ state: String(state.id || "") });
+  for (const key of ["code", "error"]) if (q.get(key)) out.set(key, q.get(key));
+  return `${back.origin}/google/callback?${out}`;
+}
+
+const url = target(location.search);
+if (!url) document.getElementById("say").textContent = "This page only finishes a Google sign-in that was started from a ScreenBox. Nothing was sent.";
+else if (!new URLSearchParams(location.search).has("dry")) location.replace(url);
+else document.getElementById("say").textContent = url;
+</script>
+</html>
